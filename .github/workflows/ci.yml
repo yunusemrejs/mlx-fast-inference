@@ -1,0 +1,223 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate JSON manifests & zero-dependency invariant
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.name !== "mlx-fast-inference") throw new Error("Unexpected package name");
+            if (pkg.license !== "MIT") throw new Error("Unexpected license");
+            if (!pkg.author || pkg.author.name !== "Yunus Emre Kara") throw new Error("Unexpected author");
+            if (Object.keys(pkg.dependencies || {}).length !== 0) {
+              throw new Error("package.json must have zero runtime dependencies");
+            }
+            const mkt = JSON.parse(fs.readFileSync(".claude-plugin/marketplace.json", "utf8"));
+            if (mkt.name !== "mlx-fast-inference") throw new Error("Unexpected marketplace name");
+            if (!Array.isArray(mkt.plugins) || mkt.plugins.length === 0) {
+              throw new Error("marketplace.json must declare at least one plugin");
+            }
+            console.log("Manifests valid:", pkg.name, pkg.version);
+          '
+
+      - name: Validate SKILL.md (<200 lines & required YAML frontmatter)
+        run: |
+          node bin/cli.mjs doctor --scope project --json > /tmp/doctor.json
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("/tmp/doctor.json", "utf8"));
+            if (!report.ok || !report.bundledSkill.valid) {
+              console.error(JSON.stringify(report.bundledSkill, null, 2));
+              process.exit(1);
+            }
+            if (report.bundledSkill.lineCount >= 200) {
+              throw new Error("SKILL.md must be strictly < 200 lines");
+            }
+            console.log("SKILL.md valid:", report.bundledSkill.lineCount, "lines");
+          '
+
+      - name: Check zero deprecated MLX memory API calls
+        run: |
+          python3 -I - <<'PY'
+          import ast
+          import glob
+          import pathlib
+          import re
+          import sys
+
+          DEPRECATED = {
+              "get_active_memory",
+              "get_peak_memory",
+              "reset_peak_memory",
+              "get_cache_memory",
+              "clear_cache",
+              "device_info",
+              "set_memory_limit",
+              "set_cache_limit",
+              "set_wired_limit",
+          }
+          violations = []
+
+          # AST check on all bundled Python scripts: flags real executable attribute/call usage
+          # while allowing string regex rules inside static audit detectors.
+          for path_str in sorted(glob.glob("skills/mlx-fast-inference/scripts/*.py")):
+              src = pathlib.Path(path_str).read_text(encoding="utf-8")
+              tree = ast.parse(src, filename=path_str)
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Attribute) and node.attr in DEPRECATED:
+                      val = node.value
+                      if isinstance(val, ast.Attribute) and val.attr == "metal":
+                          violations.append(f"{path_str}:{node.lineno}: mx.metal.{node.attr}")
+
+          # Verify CLI and docs never reference deprecated legacy metal memory getters
+          legacy_prefix = "mx" + ".metal."
+          legacy_re = re.compile(
+              re.escape(legacy_prefix) + r"(" + "|".join(sorted(DEPRECATED)) + r")\b"
+          )
+          cli_src = pathlib.Path("bin/cli.mjs").read_text(encoding="utf-8")
+          if legacy_re.search(cli_src):
+              violations.append("bin/cli.mjs: deprecated legacy metal memory getter reference")
+
+          if violations:
+              print("Deprecated MLX memory API violations found:", file=sys.stderr)
+              for v in violations:
+                  print(" -", v, file=sys.stderr)
+              sys.exit(1)
+          print("Zero deprecated mx.metal memory API calls found.")
+          PY
+
+      - name: Compile-check Python scripts
+        run: |
+          python3 -I -m py_compile skills/mlx-fast-inference/scripts/*.py
+
+      - name: Isolated Python --help & mlx_env_probe.py JSON smoke checks
+        run: |
+          for script in skills/mlx-fast-inference/scripts/*.py; do
+            echo "Checking --help for $script"
+            python3 -I "$script" --help >/dev/null
+          done
+          python3 -I skills/mlx-fast-inference/scripts/mlx_env_probe.py > /tmp/probe.json
+          python3 -I -c 'import json; d = json.load(open("/tmp/probe.json")); assert isinstance(d, dict); print("Probe JSON keys:", sorted(d.keys()))'
+
+      - name: CLI syntax, end-to-end install/doctor/uninstall & negative tests
+        run: |
+          set -euo pipefail
+          node --check bin/cli.mjs
+          node bin/cli.mjs --help >/dev/null
+          node bin/cli.mjs --version
+          node bin/cli.mjs detect --json | node -e 'JSON.parse(require("node:fs").readFileSync(0,"utf8"))'
+          node bin/cli.mjs install --target all --scope project --dry-run
+
+          CLI_ABS="$(pwd)/bin/cli.mjs"
+          TMPDIR_TEST="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR_TEST"' EXIT
+
+          (
+            cd "$TMPDIR_TEST"
+
+            # Real install across all 9 harnesses + Cursor rule bridge
+            node "$CLI_ABS" install --target all --scope project --cursor-rule
+            test -f ".agents/skills/mlx-fast-inference/SKILL.md"
+            test -f ".claude/skills/mlx-fast-inference/SKILL.md"
+            test -f ".opencode/skills/mlx-fast-inference/SKILL.md"
+            test -f ".cursor/skills/mlx-fast-inference/SKILL.md"
+            test -f ".cursor/rules/mlx-fast-inference.mdc"
+            test -f ".windsurf/skills/mlx-fast-inference/SKILL.md"
+            test -f ".gemini/skills/mlx-fast-inference/SKILL.md"
+            test -f ".github/skills/mlx-fast-inference/SKILL.md"
+
+            # Verify overwrite protection without --force
+            echo "SENTINEL" > ".claude/skills/mlx-fast-inference/SENTINEL.txt"
+            node "$CLI_ABS" install --target claude --scope project
+            test -f ".claude/skills/mlx-fast-inference/SENTINEL.txt"
+
+            # Verify --force overwrites cleanly
+            node "$CLI_ABS" install --target claude --scope project --force
+            test ! -f ".claude/skills/mlx-fast-inference/SENTINEL.txt"
+
+            # Verify doctor and list against installed project targets
+            node "$CLI_ABS" doctor --scope project --json | node -e '
+              const r = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              if (!r.ok) process.exit(1);
+              if (r.installedLocations.length < 9) process.exit(1);
+            '
+            node "$CLI_ABS" list --scope project --json | node -e '
+              const r = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              if (r.installedTargets.length < 10) process.exit(1);
+            '
+
+            # Verify safe uninstall removes only mlx-fast-inference, preserving parent dirs
+            node "$CLI_ABS" uninstall --target all --scope project --cursor-rule
+            test ! -e ".agents/skills/mlx-fast-inference"
+            test ! -e ".claude/skills/mlx-fast-inference"
+            test ! -e ".cursor/rules/mlx-fast-inference.mdc"
+            test -d ".agents/skills"
+            test -d ".claude/skills"
+            test -d ".cursor/rules"
+          )
+
+          # Negative-input tests (must exit non-zero)
+          ! node bin/cli.mjs install --target nonexistent-harness
+          ! node bin/cli.mjs install --scope invalid-scope
+          ! node bin/cli.mjs install --mode invalid-mode
+          ! node bin/cli.mjs --unknown-flag
+
+      - name: Verify npm package payload (npm pack --dry-run)
+        run: |
+          npm pack --dry-run
+
+  macos-probe:
+    name: macOS Apple Silicon Smoke
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run isolated Apple Silicon hardware probe & CLI doctor
+        run: |
+          python3 -I skills/mlx-fast-inference/scripts/mlx_env_probe.py > /tmp/macos_probe.json
+          python3 -I -c 'import json; d = json.load(open("/tmp/macos_probe.json")); assert isinstance(d, dict); print(json.dumps(d, indent=2))'
+          node bin/cli.mjs detect
+          node bin/cli.mjs doctor --scope project

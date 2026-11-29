@@ -1,0 +1,238 @@
+# mlx-fast-inference — Complete Technical Reference (`llms-full.txt`)
+
+## 1. Identity, Licensing & Distribution
+
+- **Package / Skill Name**: `mlx-fast-inference`
+- **Version**: `1.0.0`
+- **Author**: Yunus Emre Kara (`https://github.com/yunusemrejs`)
+- **Repository**: `https://github.com/yunusemrejs/mlx-fast-inference`
+- **Homepage**: `https://github.com/yunusemrejs/mlx-fast-inference#readme`
+- **Raw Base URL**: `https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/`
+- **License**: `MIT` (`MIT © 2026 Yunus Emre Kara`)
+- **Runtime Requirements**: Node.js `>= 18.0.0` (zero npm runtime dependencies); Python 3 (`python3 -I`, stdlib + optional `mlx >= 0.31`, zero `numpy` dependency).
+
+### Summary
+`mlx-fast-inference` is a universal AI coding-agent skill and zero-dependency CLI for architecture-aware, lossless local LLM inference optimization on Apple Silicon and MLX (v0.31+). It inspects target model configurations and graphs (Dense/MoE, MHA/GQA/MQA/MLA, Sliding Window, Hybrid SSM, RoPE/YaRN, SwiGLU/GeGLU, QK-Norm, logit softcapping, quantization formats), calculates Unified Memory bandwidth roofline ceilings, audits and eliminates MLX dispatch/copy/KV-cache bottlenecks, escalates cleanly from stock MLX and `mx.fast.*` through `mx.compile` to SIMD Metal (MSL) kernels with FP32 accumulation, and enforces a fail-closed Zero-Perplexity gate (`ΔPPL <= 0.001`, `KL-div <= 1e-5`).
+
+---
+
+## 2. Universal 9-Harness Installation Matrix & CLI Reference
+
+### Four Distribution Channels
+1. **Zero-dependency npm CLI**: `npx mlx-fast-inference install`
+2. **`skills.sh` registry**: `npx skills add yunusemrejs/mlx-fast-inference`
+3. **Google Antigravity native plugin**: `agy plugin install https://github.com/yunusemrejs/mlx-fast-inference` (followed by `/skills reload`)
+4. **Claude Code plugin marketplace**: `/plugin marketplace add yunusemrejs/mlx-fast-inference` (reads `.claude-plugin/marketplace.json`)
+
+### All 9 Supported Harnesses & Exact Paths (`bin/cli.mjs`)
+
+| # | Target ID | Harness | Project Path | Global Path | Special Flags / Notes |
+|---|---|---|---|---|---|
+| 1 | `agents` | Open Standard (Antigravity + Codex + OpenCode) | `.agents/skills/mlx-fast-inference/` | `~/.agents/skills/mlx-fast-inference/` | Shared standard root |
+| 2 | `antigravity` | Google Antigravity | `.agents/skills/mlx-fast-inference/` | `~/.agents/skills/mlx-fast-inference/` | `--legacy-agent` writes `.agent/skills/mlx-fast-inference/`; supports `agy plugin install` and `/skills reload` |
+| 3 | `claude` | Claude Code | `.claude/skills/mlx-fast-inference/` | `~/.claude/skills/mlx-fast-inference/` | Also supports `/plugin marketplace add yunusemrejs/mlx-fast-inference` |
+| 4 | `codex` | OpenAI Codex | `.agents/skills/mlx-fast-inference/` | `~/.codex/skills/mlx-fast-inference/` | Requires `name` + `description` YAML frontmatter (validated by `doctor`) |
+| 5 | `opencode` | OpenCode | `.opencode/skills/mlx-fast-inference/` | `~/.config/opencode/skills/mlx-fast-inference/` | Also reads `.agents/skills/` automatically |
+| 6 | `cursor` | Cursor | `.cursor/skills/mlx-fast-inference/` | `~/.cursor/skills/mlx-fast-inference/` | `--cursor-rule` writes `.cursor/rules/mlx-fast-inference.mdc` (or `~/.cursor/rules/mlx-fast-inference.mdc` globally) with `globs: ["**/*.py", "**/*.metal"]` |
+| 7 | `windsurf` | Windsurf | `.windsurf/skills/mlx-fast-inference/` | `~/.codeium/windsurf/skills/mlx-fast-inference/` | Direct workspace/global skill discovery |
+| 8 | `gemini` | Gemini CLI | `.gemini/skills/mlx-fast-inference/` | `~/.gemini/skills/mlx-fast-inference/` | Direct workspace/global skill discovery |
+| 9 | `copilot` | GitHub Copilot CLI / VS Code | `.github/skills/mlx-fast-inference/` | `~/.copilot/skills/mlx-fast-inference/` | Workspace Copilot agent mode & global Copilot CLI |
+
+### CLI Subcommands & Flags
+- `npx mlx-fast-inference install [--target auto|all|agents|antigravity|claude|codex|opencode|cursor|windsurf|gemini|copilot] [--scope project|global] [--mode copy|symlink] [--force] [--dry-run] [--legacy-agent] [--cursor-rule] [--json]`
+- `npx mlx-fast-inference detect [--scope project|global|both] [--json]`
+- `npx mlx-fast-inference doctor [--scope project|global|both] [--json]`
+- `npx mlx-fast-inference list [--scope project|global|both] [--json]`
+- `npx mlx-fast-inference uninstall [--target ...] [--scope project|global] [--dry-run] [--legacy-agent] [--cursor-rule] [--json]`
+
+Safety invariants in `bin/cli.mjs`: deduplicates overlapping target paths (e.g., `agents`, `antigravity`, `codex` sharing `.agents/skills/mlx-fast-inference/`), refuses overwrite without `--force`, defaults to `--mode copy` (safe with ephemeral `npx` caches), and validates exact `mlx-fast-inference` / `mlx-fast-inference.mdc` basenames before uninstalling so parent directories and sibling skills are never removed.
+
+---
+
+## 3. The 4-Phase Deterministic Engineering Engine
+
+1. **Phase 1 — Architecture Introspection & Roofline Map**:
+   - Run `python3 -I skills/mlx-fast-inference/scripts/mlx_env_probe.py` and `python3 -I skills/mlx-fast-inference/scripts/mlx_arch_inspector.py --config <config.json>`.
+   - Never recommend optimizations before measuring host UMA limits, bandwidth tier, model architecture features, and theoretical decode tok/s ceiling.
+2. **Phase 2 — Hardware–MLX Performance Gap Audit**:
+   - Run `python3 -I skills/mlx-fast-inference/scripts/mlx_audit.py <path> [--json] [--strict]`.
+   - Strictly separate **candidate static findings** from **verified measured bottlenecks**. Confirm actual hotspots with `mlx_bench.py` and/or `.gputrace` capture before writing custom kernels.
+3. **Phase 3 — Architecture-Specific Lossless Escalation Ladder (`ΔPPL = 0`)**:
+   - Escalate strictly in order:
+     1. **Stock MLX & static layout fixes** (pre-allocated static slice-update KV cache, `mx.async_eval` token pipelining, removing in-loop syncs and dtype cast chains).
+     2. **Built-in fused `mx.fast.*` primitives** (`rms_norm`, `layer_norm`, `rope`, `scaled_dot_product_attention`, `quantized_matmul`, `gather_qmm`).
+     3. **`mx.compile`** with stable `(shape, rank, dtype, arity)` signatures and explicit `inputs=state, outputs=state`.
+     4. **Custom `mx.fast.metal_kernel` (MSL)** with FP32 accumulation, 32-thread SIMD intrinsics, 32 KB padded shared memory, and vectorized loads—ONLY when all 4 "No Proof, No Custom Kernel" conditions hold.
+     5. **C++ `Primitive` extension** (last resort when custom control flow or multi-pass scheduling exceeds `metal_kernel`).
+   - Lossless algorithmic acceleration: exact rejection-sampling Speculative Decoding / Multi-Token Prediction (MTP) and prompt prefix caching.
+   - Opt-in lossy options ONLY with explicit user consent (protect `embed_tokens`, `lm_head`, norms, first/last layers, and attention sinks; still gated by Phase 4).
+4. **Phase 4 — Fail-Closed Zero-Perplexity & Logit Parity Gate**:
+   - Benchmark TTFT/prefill and steady-state decode separately via `python3 -I skills/mlx-fast-inference/scripts/mlx_bench.py`.
+   - Validate numerical parity via `python3 -I skills/mlx-fast-inference/scripts/mlx_quality_gate.py`. Any threshold breach, NaN/Inf, or edge-case failure exits `1` and requires reverting the candidate optimization.
+
+---
+
+## 4. Architecture Introspection & Apple Silicon Roofline Math
+
+### Roofline Equations
+Single-stream autoregressive decode is memory-bandwidth bound on Apple Silicon Unified Memory Architecture (UMA):
+
+- **Theoretical Decode Ceiling**:
+  `ceiling_decode_tok_s = (UMA_Bandwidth_GBps * 1e9) / (Active_Weight_Bytes + KV_Read_Bytes)`
+- **Bandwidth Utilization %**:
+  `bandwidth_utilization_pct = (measured_decode_tok_s / ceiling_decode_tok_s) * 100`
+- **Quantized Active Weight Bytes (per group of `G = group_size` weights)**:
+  - `affine` (`bits` in `{2, 3, 4, 5, 6, 8}`, default `G=64, bits=4`): `(G * bits / 8) + 2 (FP16/BF16 scale) + 2 (FP16/BF16 bias)` bytes per group; keep `embed_tokens`, norms, and `lm_head` at their true higher precision (accounting for `tie_word_embeddings`).
+  - `mxfp4` (`G=32, 4b`), `mxfp8` (`G=32, 8b`), `nvfp4` (`G=16, 4b`): `(G * bits / 8) + scale_bytes` per group (no bias tensor).
+- **Active Parameters (Dense vs. MoE)**:
+  - Dense: all non-embedding layer parameters read per token.
+  - MoE: shared experts + `(num_experts_per_tok / num_experts)` fraction of routed expert weights across MoE layers (plus any dense prefix layers).
+- **KV-Cache Read Bytes per Decode Step (at context length `L`, batch `B`)**:
+  - MHA / GQA / MQA: `2 * num_layers * B * min(L, sliding_window_or_L) * num_key_value_heads * head_dim * kv_dtype_bytes`
+  - MLA (DeepSeek-style): `num_layers * B * L * (kv_lora_rank + qk_rope_head_dim) * kv_dtype_bytes` (compressed latent KV cache)
+- **Prefill Compute FLOPs & Arithmetic Intensity**:
+  - `prefill_flops ≈ 2 * active_params * prompt_tokens + attention_flops`
+  - Prefill transitions from memory-bound to compute-bound as `prompt_tokens` increases; decode (`T_q = 1`) remains strictly memory-bandwidth bound.
+
+### Apple Silicon UMA Bandwidth Tiers & M5 NAX Gating
+- M1 (~68 GB/s), M1 Pro (~200 GB/s), M1 Max (~400 GB/s), M1 Ultra (~800 GB/s)
+- M2 (~100 GB/s), M2 Pro (~200 GB/s), M2 Max (~400 GB/s), M2 Ultra (~800 GB/s)
+- M3 (~100 GB/s), M3 Pro (~150 GB/s), M3 Max (~300–400 GB/s), M3 Ultra (~800 GB/s)
+- M4 (~120 GB/s), M4 Pro (~273 GB/s), M4 Max (~410–546 GB/s)
+- M5 / M5 Pro / M5 Max: implicit **Neural Accelerators (NAX)** inside `mx.matmul`, `mx.addmm`, `mx.quantized_matmul`, and `mx.fast.scaled_dot_product_attention`, gated on BOTH `macOS >= 26.2` AND GPU architecture generation `>= 17` (`>= 18` when architecture string ends in `'p'`).
+
+---
+
+## 5. Architecture Component -> Bottleneck -> Lossless MLX/MSL Optimization Map
+
+- **GQA / MQA / MLA**: Avoid pre-tiling K/V heads; pass `[B, N_q, T_q, D]` and `[B, N_kv, T_kv, D]` directly into `mx.fast.scaled_dot_product_attention(..., mask="causal")` (lower-right causal alignment); keep MLA KV cache in compressed latent form (`kv_lora_rank + qk_rope_head_dim`).
+- **MoE (Mixture of Experts)**: Batch routed experts with `mx.gather_qmm` / `mx.gather_mm`; fuse Top-K routing softmax in FP32 to eliminate per-expert Python dispatch loops.
+- **SwiGLU / GeGLU**: Fuse `silu(gate) * up` or `gelu(gate) * up` via `mx.compile` first; escalate to single-pass `mx.fast.metal_kernel` with FP32 intermediate math when bandwidth profiling proves intermediate traffic is dominant.
+- **RoPE / YaRN / NTK**: Use `mx.fast.rope(a, dims, traditional=..., base=..., scale=..., offset=..., freqs=...)` (specify exactly one of `base` or `freqs`); fuse QK-Norm + RoPE when profiled as a hotspot.
+- **Static KV-Cache**: Replace per-token `mx.concatenate` (`O(N^2)` reallocation) with pre-allocated `[B, N_kv, max_seq, D]` buffers updated via slice assignment `cache[:, :, pos:pos+n, :] = k`.
+- **4-bit / 8-bit Decode MatVec**: Use `mx.quantized_matmul` (`affine` 3-tuple or `mxfp4`/`mxfp8`/`nvfp4` 2-tuple); escalate only on proof to `float4`/`half4` vectorized fused dequant-GEMV with `simd_sum`.
+- **QK-Norm / RMSNorm / LayerNorm**: Use `mx.fast.rms_norm` / `mx.fast.layer_norm`; fuse `Residual + RMSNorm` via `mx.fast.metal_kernel` with FP32 variance accumulation and `simd_sum`.
+- **Attention & Logit Softcapping**: Fuse `tanh(x / cap) * cap` in FP32 inside `mx.compile` or final projection epilogue to prevent FP16 saturation errors across large vocabularies.
+
+---
+
+## 6. Verified MLX v0.31+ / v0.32.4 API Contracts
+
+- `mx.fast.metal_kernel(name, input_names, output_names, source, header='', ensure_row_contiguous=True, atomic_outputs=False, compile_options=None)`
+  - `compile_options={"math_mode": "safe" | "relaxed" | "fast"}` — keep `"safe"` (default) to preserve IEEE `exp(-inf) == 0` in attention/softmax.
+- `mx.fast.scaled_dot_product_attention(q, k, v, *, scale, mask=None, sinks=None, force_fused=False, stream=None)`
+  - Shapes `[B, N_q, T_q, D]` / `[B, N_kv, T_kv, D]`; internal softmax is always `float32`; `mask="causal"` is lower-right aligned (KV-cache friendly).
+- `mx.fast.rope(a, dims, *, traditional, base, scale, offset, freqs=None, stream=None)`
+  - Expects `(B, *, T, D)`; exactly one of `base` or `freqs` must be `None`; `offset` accepts `int` or `mx.array` (scalar or per-batch vector).
+- `mx.fast.rms_norm(x, weight, eps, *, stream=None)` and `mx.fast.layer_norm(x, weight, bias, eps, *, stream=None)`.
+- `mx.quantize(w, /, group_size=None, bits=None, mode='affine', *, global_scale=None, stream=None)`
+  - **Mode return arity (verified on MLX 0.32.4)**:
+    - `mode='affine'` -> 3-tuple `(w_q, scales, biases)`; `mx.dequantize` defaults to `float32`.
+    - `mode='mxfp4'` (`gs=32, 4b`), `mode='mxfp8'` (`gs=32, 8b`), `mode='nvfp4'` (`gs=16, 4b`) -> 2-tuple `(w_q, scales)` (no biases); `mx.dequantize` defaults to `bfloat16`.
+- `mx.quantized_matmul(x, w, /, scales, biases=None, transpose=True, group_size=None, bits=None, mode='affine', *, stream=None)` / `mx.gather_qmm(...)` / `mx.gather_mm(...)`.
+- **`@mx.custom_function` + `.vjp` Contract (verified on MLX 0.32.4)**:
+  - Pure function only (captured closure arrays receive no gradients).
+  - Single-input / single-output: `vjp(primals, cotangent, output)` receives raw `mx.array`s (NOT 1-tuples) and must return a single `mx.array`.
+  - Multi-input: `primals` is a tuple and `vjp` returns a tuple matching input arity.
+- **Memory & Device Telemetry APIs (Zero Deprecated APIs)**:
+  - Always use top-level `mx.*`: `mx.get_active_memory()`, `mx.get_peak_memory()`, `mx.reset_peak_memory()`, `mx.get_cache_memory()`, `mx.clear_cache()`, `mx.device_info()`, `mx.set_memory_limit()`, `mx.set_cache_limit()`, `mx.set_wired_limit()`, `mx.get_memory_limit()`.
+  - Legacy `mx.metal.*` memory/device helpers are deprecated in MLX v0.31+ and emit C++ stderr notices invisible to Python `warnings.catch_warnings()`; never call them.
+  - Non-deprecated `mx.metal` APIs that remain valid: `mx.metal.is_available()`, `mx.metal.start_capture(path)`, `mx.metal.stop_capture()`.
+- **`mlx-lm` Runtime Facts**: `batch_generate` expects token ID lists (not raw strings); prompt caches can mix `ArraysCache` and `KVCache` for hybrid models; avoid yanked `mlx-lm==0.31.0` (`max_tokens=1` `ZeroDivisionError`).
+
+---
+
+## 7. Hardware–MLX Pitfalls & CUDA-to-MLX / MSL Trap Reference
+
+1. **`grid` = Total Threads, Not Threadblocks**: `mx.fast.metal_kernel` uses Metal `dispatchThreads`. Passing `grid=(ceil(n/256), 1, 1)` launches 256× too few threads silently. Pass `grid=(n, 1, 1)` with `threadgroup <= grid` per dimension and `if (i < n)` bounds guards.
+2. **Body-Only `source` & Module-Scope Construction**: MLX auto-generates `[[kernel]] void ...`; writing a signature in `source` breaks compilation. Construct kernels once at module scope (not inside hot functions) to avoid repeated JIT compilation.
+3. **Scalar Binding by Rank**: Python scalars (`3.0`) and 0-d `mx.array(3.0)` bind **by value** (`scale`); 1-d `mx.array([3.0])` binds **as a pointer** (`scale[0]`). Subscripting a 0-d input is a compile error.
+4. **Uninitialized Output Buffers**: Outputs contain residual GPU memory; pass `init_value=0` for `+=` accumulations or conditional writes, and verify with all-zero inputs and repeated calls.
+5. **No GPU Bounds Checks**: Out-of-bounds GPU accesses cause silent corruption (UB), never `IndexError`. Inspect generated MSL with `verbose=True`.
+6. **`ensure_row_contiguous=True` Silent Copy**: Default copies strided/transposed tensors before launch, erasing speedups. For strided inputs, set `ensure_row_contiguous=False` and index via `elem_to_loc(elem, inp_shape, inp_strides, inp_ndim)`.
+7. **`mx.compile` Retraces & `shapeless=True`**: Retraces on shape, rank (`ndim`), dtype, or input arity. Captured external state freezes as constants—declare mutable state via `inputs=state, outputs=state` (including `mx.random.state` when stochastic). `shapeless=True` silently bakes shape-dependent logic—prefer `x.flatten(0, 1)` over `x.reshape(x.shape[0]*x.shape[1], -1)`. Compile the outermost function; debug with `mx.disable_compile()` or `MLX_DISABLE_COMPILE=1`.
+8. **Lazy Evaluation & In-Loop Sync Bubbles**: Never call `mx.eval()`, `.item()`, `.tolist()`, or `np.array()` inside tight decode loops without pipelining; use `mx.async_eval` double buffering for token generation. Never use dummy-array `mx.eval(mx.array(...))` as a sync barrier—use explicit `mx.eval(out)` + `mx.synchronize()`.
+9. **1.5× Default UMA Working-Set Swap Trap (16 GB Macs)**: MLX defaults memory limits to `1.5 × max_recommended_working_set_size`, permitting silent macOS swap thrashing. Check `mx.device_info()["max_recommended_working_set_size"]`, set conservative `mx.set_wired_limit(bytes)` (macOS `>= 15.0`, strictly `< memory_size`), monitor `mx.get_active_memory()` vs. `mx.get_cache_memory()`, and apply controlled `mx.clear_cache()`.
+10. **Core MLX Type & Layout Semantics**: Weak scalar dtype promotion (`bf16 * 2.0 -> bf16`), whereas `bf16 * mx.array(2.0)` promotes to `float32` (2× bandwidth regression); `float64` is CPU-only (`stream=mx.cpu`); no `.to(device)` (use per-op `stream=mx.gpu|mx.cpu`); boolean mask *selection* (`x[x > 0]`) is unsupported; slices are copies; duplicate indexed writes are nondeterministic (use `.at[...]`); convolutions are channels-last (`NLC`/`NHWC`/`NDHWC`); no `mx.full_like`.
+
+---
+
+## 8. Apple Silicon MSL Microarchitecture Rules
+
+- **No CUDA Tokens**: Never emit `__global__`, `__shared__`, `blockIdx`, `threadIdx`, or `__syncthreads`. Use MSL address spaces (`device`, `constant`, `threadgroup`, `thread`), `thread_position_in_grid`, `thread_position_in_threadgroup`, `threadgroup_position_in_grid`, `threadgroup_barrier(mem_flags::mem_threadgroup)`, and `atomic_fetch_add_explicit(..., memory_order_relaxed)`.
+- **32-Thread SIMD-Groups (Apple MSL Spec)**: Prefer register-level SIMD intrinsics (`simd_sum`, `simd_max`, `simd_shuffle_down`) with `thread_index_in_simdgroup` / `simdgroup_index_in_threadgroup` before using `threadgroup` memory—zero shared-memory and barrier overhead. Use `simdgroup_matrix<T, 8, 8>` for matrix tiles.
+- **32 KB Threadgroup Shared Memory & Bank-Conflict Padding (Apple MSL Spec)**: Maximum 32 KB threadgroup memory per threadgroup; pad 2D shared tiles (e.g., `[32][33]`) to eliminate 32-way bank conflicts.
+- **Vectorized Coalesced Loads & Fused Dequantization (Apple MSL Spec)**: Coalesce global reads across contiguous SIMD lanes and use 128-bit `float4`/`half4` loads with on-the-fly dequantization in decode GEMV to saturate Apple Silicon UMA bandwidth.
+- **Mandatory FP32 Accumulation**: Store weights/activations in `half`/`bfloat16` (`half`/`bfloat`), accumulate reductions (RMSNorm variance, softmax sums, GEMV dot products) strictly in `float` (`float32`), and cast back on writeout.
+
+---
+
+## 9. "No Proof, No Custom Kernel", Profiling & Benchmark Contract
+
+### 4-Condition Gate Before Writing Custom Metal Kernels
+A custom `mx.fast.metal_kernel` is permitted ONLY when ALL four hold:
+1. Built-in MLX / `mx.fast.*` ops cannot express the computation efficiently.
+2. Profiling (`mlx_bench.py` / `.gputrace`) proves it is a major runtime or memory bottleneck.
+3. Correctness tests pass for representative shapes and dtypes, including non-multiples of 32 / threadgroup width.
+4. Maintenance complexity is justified by measured end-to-end gain.
+
+### `.gputrace` Capture Runbook
+1. Requires macOS with full Xcode installed and `MTL_CAPTURE_ENABLED=1` in the process environment.
+2. Target a **non-existing** output path (`mx.metal.start_capture("/tmp/mlx_step.gputrace")`).
+3. Run warmed-up target op, force completion (`mx.eval(out)` + `mx.synchronize()`), then call `mx.metal.stop_capture()`.
+4. Inspect GPU counters, occupancy, and memory-bandwidth saturation in Xcode. Note: PyPI MLX wheels omit `MLX_METAL_DEBUG=ON`, so labeled shader names require building MLX from source.
+
+### Benchmark Reporting Contract
+Every benchmark must separate TTFT/prefill from steady-state decode, execute warmup iterations, synchronize with `mx.eval()` + `mx.synchronize()` before stopping `time.perf_counter()`, run thermal-resistant **interleaved A/B rounds** (reporting median, min, p95, CV%, and speedup ratio), and log: shapes, dtypes, warmup/repeat counts, hardware `mx.device_info()`, MLX/Python versions, memory telemetry (active/peak/cache), roofline utilization %, and correctness tolerance basis.
+
+---
+
+## 10. Fail-Closed Zero-Perplexity & Logit Parity Gate
+
+- **Default Lossless Mode (`--mode lossless`)**:
+  - `ΔPPL <= 0.001`
+  - `KL-divergence <= 1e-5` (computed in FP64/FP32 log-softmax)
+  - `max_abs_err <= 1e-3`
+  - `Top-1 match >= 99.9%` (greedy deterministic match reported explicitly)
+  - `Top-5 match >= 99.9%`
+  - `nan_inf_detected == false`
+- **Opt-In Lossy Mode (`--mode lossy`, tagged `lossy_opt_in`)**:
+  - Configurable `--max-delta-ppl` (default `0.05`) and `--max-kl` (default `1e-2`), still fail-closed (`exit 1` on breach).
+  - Mandatory protected layers: `embed_tokens`, `lm_head`, normalization weights, first/last transformer blocks, and attention sinks.
+- **6 Mandatory Edge Cases**:
+  1. `batch_size = 1` autoregressive decode shape
+  2. Non-contiguous / transposed tensor input
+  3. Odd / prime sequence length and unaligned hidden dimension (e.g., `seq_len=13`, `hidden=131`)
+  4. Long-context KV slice boundary simulation
+  5. FP16/BF16 large-magnitude overflow test proving FP32 accumulation avoids NaN/Inf
+  6. Negative fail-closed verification (injected logit perturbation MUST yield `verdict: "FAIL"` and exit `1`)
+
+---
+
+## 11. Bundled Python Scripts CLI Reference (`python3 -I`)
+
+All 5 scripts run in isolated mode (`python3 -I`), require zero external packages (`mlx` optional; no `numpy`), preserve `.venv` paths via `.absolute()` (never `.resolve()`), and enforce symlink-safe bounded reads (`O_NOFOLLOW`, `S_ISREG`, `MAX_SOURCE_BYTES = 2 MiB`) when scanning user files:
+
+1. **Hardware & MLX Environment Probe**:
+   `python3 -I skills/mlx-fast-inference/scripts/mlx_env_probe.py [--compact] [--check-venv PATH]`
+2. **Architecture Inspector & Roofline Calculator**:
+   `python3 -I skills/mlx-fast-inference/scripts/mlx_arch_inspector.py (--config PATH | --model-dir PATH | --demo-arch llama3-8b|qwen3-30b-moe|deepseek-v3-mla|gemma3-27b) [--bits INT] [--group-size INT] [--quant-mode affine|mxfp4|mxfp8|nvfp4|none] [--context-len INT] [--prompt-len INT] [--batch-size INT] [--kv-dtype fp16|bf16|fp8|q8|q4] [--bandwidth-gbps FLOAT] [--baseline-tok-s FLOAT] [--compact]`
+3. **Static Hardware–MLX Performance Auditor (11 Rules)**:
+   `python3 -I skills/mlx-fast-inference/scripts/mlx_audit.py PATH [PATH ...] [--json] [--strict] [--max-bytes INT]`
+   - Rules: `SYNC_IN_LOOP`, `KV_CONCAT_REALLOC`, `DEPRECATED_METAL_MEMORY_API`, `CUDA_GRID_SEMANTICS_RISK`, `METAL_KERNEL_IN_FUNCTION`, `METAL_KERNEL_CONTIGUOUS_DEFAULT`, `BENCHMARK_MISSING_SYNC`, `COMPILE_SHAPELESS_RESHAPE`, `FLOAT64_ON_GPU`, `SCALAR_ARRAY_PROMOTION`, `DUMMY_SYNC_ANTIPATTERN`.
+4. **Synchronized Interleaved A/B Benchmarker**:
+   `python3 -I skills/mlx-fast-inference/scripts/mlx_bench.py [--mode synthetic|callable|compare] [--fn MODULE:FUNC] [--baseline MODULE:FUNC] [--candidate MODULE:FUNC] [--shape 1,2048,2048] [--dtype float16|bfloat16|float32] [--warmup 5] [--iters 20] [--rounds 5] [--prompt-tokens 512] [--decode-tokens 128] [--active-weight-bytes INT] [--kv-read-bytes INT] [--bandwidth-gbps FLOAT] [--wired-limit-gb FLOAT] [--compact]`
+5. **Fail-Closed Zero-Perplexity & Logit Parity Gate**:
+   `python3 -I skills/mlx-fast-inference/scripts/mlx_quality_gate.py [--mode lossless|lossy] [--self-test] [--ref-logits PATH --cand-logits PATH] [--ref-fn MODULE:FUNC --cand-fn MODULE:FUNC] [--targets PATH] [--ref-ppl FLOAT --cand-ppl FLOAT] [--max-delta-ppl FLOAT] [--max-kl FLOAT] [--max-abs-err FLOAT] [--min-top1 FLOAT] [--min-top5 FLOAT] [--dtype float16|bfloat16|float32] [--compact]`
+
+---
+
+## 12. Source Attribution & Citation
+
+- `sealad886/sealad886-codex-marketplace`: Progressive-disclosure router structure, candidate vs. verified static audit separation, TTFT vs. decode split, "No Proof, No Custom Kernel" 4-condition gate, `python3 -I`, `.venv` `.absolute()` path handling, symlink-safe bounded reads.
+- `alpharomercoma/mlx-agentic-development`: CUDA-to-MLX `metal_kernel` binding semantics, MLX core semantics, quantization mode arities (`affine` 3-tuple vs. `mxfp4`/`mxfp8`/`nvfp4` 2-tuple), 1.5× default UMA working-set swap warning, M5 NAX gating, `.gputrace` capture workflow, interleaved A/B benchmark contract.
+- `cavit99/mlx-LLM-cheatsheet`: 5-level kernel escalation ladder, `mx.compile` retrace and `shapeless=True` rules, `ensure_row_contiguous=True` silent-copy warning with `elem_to_loc`, `mlx-lm` `batch_generate` / `ArraysCache`+`KVCache` facts.
+- `jpmcdonald/math-on-metal`: MSL-vs-CUDA qualifiers, bounds guards, `threadgroup` tree reductions and atomics, `half` storage with `float32` compute, lazy evaluation, and unified memory chunking.
+- **Apple Metal Shading Language (MSL) Specification**: 32-thread SIMD-group intrinsics (`simd_sum`, `simd_max`, `simd_shuffle_down`, `simdgroup_matrix<T, 8, 8>`), 32 KB threadgroup memory bank-conflict padding (`[32][33]`), and 128-bit `float4`/`half4` vectorized loads with fused on-the-fly dequantization.
+
+**Citation**: Yunus Emre Kara (2026). *mlx-fast-inference* (Version 1.0.0) [Computer software]. MIT License. https://github.com/yunusemrejs/mlx-fast-inference

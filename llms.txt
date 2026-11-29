@@ -1,0 +1,46 @@
+# mlx-fast-inference
+
+> Universal AI coding-agent skill and zero-dependency CLI (`npx mlx-fast-inference install`) for architecture-aware, lossless local LLM inference optimization on Apple Silicon and MLX (v0.31+). Combines config/graph architecture introspection, Unified Memory bandwidth roofline math, hardware-MLX static auditing, SIMD Metal (MSL) kernel escalation with FP32 accumulation, and a fail-closed Zero-Perplexity gate (`ΔPPL <= 0.001`, `KL-div <= 1e-5`) across 9 coding-agent harnesses. MIT © 2026 Yunus Emre Kara.
+
+Repository: https://github.com/yunusemrejs/mlx-fast-inference
+Homepage: https://github.com/yunusemrejs/mlx-fast-inference#readme
+Quick Install: `npx mlx-fast-inference install` | `npx skills add yunusemrejs/mlx-fast-inference` | `agy plugin install https://github.com/yunusemrejs/mlx-fast-inference` | Claude Code `/plugin marketplace add yunusemrejs/mlx-fast-inference`
+
+## Core Skill
+
+- [SKILL.md](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/SKILL.md): Lean (<200 lines) progressive-disclosure router defining the mandatory 4-Phase Engineering Engine, hard red-line guardrails, script commands, and reference-loading triggers.
+
+## Technical References
+
+- [Architecture Introspection & Roofline](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/references/architecture-introspection.md): Model `config.json` and graph classification (Dense, MoE, MHA/GQA/MQA/MLA, Sliding Window, Hybrid SSM, RoPE/YaRN, SwiGLU/GeGLU, QK-Norm, softcapping, `affine`/`mxfp4`/`mxfp8`/`nvfp4` quantization), exact decode roofline equations, and architecture optimization matrix.
+- [Hardware–MLX Roofline & Runtime](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/references/hardware-mlx-roofline.md): Apple Silicon M1–M5 Unified Memory bandwidth tiers, M5 NAX gating, lazy evaluation and `mx.async_eval` pipelining, `mx.compile` retrace and `shapeless=True` rules, static slice-update KV cache, hidden copy prevention, and 16 GB UMA `mx.set_wired_limit()` strategy.
+- [Metal Kernels & MSL Microarchitecture](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/references/metal-kernels-and-msl.md): 5-level escalation ladder, 4-condition "No Proof, No Custom Kernel" gate, verified MLX v0.31+/0.32.4 `mx.fast.metal_kernel` contracts, CUDA-to-MLX trap catalog, Apple Silicon 32-thread SIMD-group intrinsics, 32 KB padded shared memory, vectorized `float4`/`half4` loads, and `@mx.custom_function` `.vjp` rules.
+- [Quality & Profiling Gates](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/references/quality-and-profiling-gates.md): Fail-closed Zero-Perplexity thresholds (`lossless` vs opt-in `lossy`), edge-case test matrix, thermal-resistant interleaved A/B benchmark reporting contract, and Xcode `.gputrace` capture runbook.
+
+## Deterministic Python Scripts (`python3 -I`)
+
+- [mlx_env_probe.py](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/scripts/mlx_env_probe.py): Isolated Apple Silicon hardware, UMA bandwidth lookup, `mx.device_info()`, wired-limit, M5 NAX, `mx.fast.*`, and quantization-mode JSON prober (zero hard external dependencies).
+- [mlx_arch_inspector.py](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/scripts/mlx_arch_inspector.py): Model `config.json` / preset architecture analyzer computing active weight bytes, KV-cache read bytes, theoretical decode tok/s ceiling, prefill arithmetic intensity, bandwidth utilization %, and prioritized lossless opportunity matrix.
+- [mlx_audit.py](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/scripts/mlx_audit.py): Symlink-safe, bounded-read (`2 MiB`) Python AST + regex static auditor emitting labeled candidate findings for 11 MLX/Metal performance and correctness antipatterns.
+- [mlx_bench.py](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/scripts/mlx_bench.py): Warmed-up, `mx.eval()` + `mx.synchronize()` bounded prefill/decode and interleaved A/B comparator with roofline utilization % and top-level `mx.get_*_memory()` telemetry.
+- [mlx_quality_gate.py](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/skills/mlx-fast-inference/scripts/mlx_quality_gate.py): Fail-closed (`exit 1` on violation) Zero-Perplexity and logit parity gate measuring `ΔPPL`, FP64/FP32 KL-divergence, `max_abs_err`, Top-1/Top-5 match, NaN/Inf detection, and 6 mandatory edge cases.
+
+## Documentation & Complete AI Context
+
+- [README.md](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/README.md): Primary showcase with 30-second 4-channel install, 4-phase engine flowchart, 4 technical reference tables, 8 developer FAQs, and source attributions.
+- [Harness Setup Guide](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/docs/HARNESS_SETUP.md): Step-by-step project and global install, reload, doctor, uninstall, `--legacy-agent`, `--cursor-rule`, copy vs. symlink, and Git workflows for all 9 harnesses.
+- [Full Single-File Reference (llms-full.txt)](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/llms-full.txt): Self-contained single-file technical compendium for AI search engines and RAG ingestion.
+
+## Metadata & License
+
+- [CITATION.cff](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/CITATION.cff): Standard CFF 1.2.0 citation metadata for `mlx-fast-inference` v1.0.0.
+- [LICENSE](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/LICENSE): MIT License (`MIT © 2026 Yunus Emre Kara`).
+- [package.json](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/package.json): Zero-dependency npm package manifest (`node >= 18`).
+- [Claude Code Marketplace Manifest](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/.claude-plugin/marketplace.json): Native `.claude-plugin/marketplace.json` plugin discovery manifest.
+
+## Optional
+
+- [Release & SEO Checklist](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/docs/RELEASE_AND_SEO_CHECKLIST.md): GitHub metadata, 20 topics, 1280x640 OG image visual blueprint, and multi-channel release checklist.
+- [CLI Source (bin/cli.mjs)](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/bin/cli.mjs): Zero-dependency Node.js CLI implementing `install`, `detect`, `doctor`, `list`, and `uninstall` across all 9 harnesses.
+- [CHANGELOG.md](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/CHANGELOG.md): Version history and release notes.
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/CONTRIBUTING.md): Engineering contribution standards and verification commands.

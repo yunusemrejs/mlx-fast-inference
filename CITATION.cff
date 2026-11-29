@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use mlx-fast-inference in research, benchmarks, or production engineering workflows, please cite it using the metadata below."
+type: software
+title: "mlx-fast-inference"
+abstract: "Universal agent skill and zero-dependency CLI for zero-perplexity Apple Silicon MLX LLM roofline speedups, Metal Shading Language kernels, KV-cache optimization, and GPU trace profiling."
+version: "1.0.0"
+date-released: "2026-11-29"
+license: MIT
+repository-code: "https://github.com/yunusemrejs/mlx-fast-inference"
+url: "https://github.com/yunusemrejs/mlx-fast-inference#readme"
+authors:
+  - given-names: "Yunus Emre"
+    family-names: "Kara"
+    website: "https://github.com/yunusemrejs"
+keywords:
+  - mlx
+  - apple-silicon
+  - metal
+  - metal-shading-language
+  - llm-inference
+  - roofline
+  - zero-perplexity
+  - agent-skills

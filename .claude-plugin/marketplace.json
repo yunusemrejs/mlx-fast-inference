@@ -1,0 +1,42 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "mlx-fast-inference",
+  "owner": {
+    "name": "Yunus Emre Kara",
+    "url": "https://github.com/yunusemrejs"
+  },
+  "metadata": {
+    "description": "Universal agent skill & CLI (Antigravity, Claude Code, Codex, OpenCode, Cursor) for zero-perplexity Apple Silicon MLX LLM roofline speedups & Metal kernels.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "mlx-fast-inference",
+      "description": "Zero-perplexity Apple Silicon MLX LLM inference optimization skill: roofline profiling, mx.fast.* fusion, custom Metal/MSL kernels, KV-cache quantization, speculative decoding, and GPUTRACE debugging.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Yunus Emre Kara",
+        "url": "https://github.com/yunusemrejs"
+      },
+      "license": "MIT",
+      "homepage": "https://github.com/yunusemrejs/mlx-fast-inference#readme",
+      "repository": "https://github.com/yunusemrejs/mlx-fast-inference",
+      "category": "performance",
+      "keywords": [
+        "mlx",
+        "apple-silicon",
+        "metal",
+        "msl",
+        "llm-inference",
+        "zero-perplexity",
+        "roofline",
+        "gputrace"
+      ],
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/mlx-fast-inference"
+      ]
+    }
+  ]
+}

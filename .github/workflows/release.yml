@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    name: Validate, Publish to npm & Create GitHub Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify git tag matches package.json version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)" >&2
+            exit 1
+          fi
+          echo "Release version verified: v${PKG_VERSION}"
+
+      - name: Run pre-release validation checks
+        run: |
+          set -euo pipefail
+          npm run check:cli
+          npm run check:skill
+          npm run check:py
+          for script in skills/mlx-fast-inference/scripts/*.py; do
+            python3 -I "$script" --help >/dev/null
+          done
+          python3 -I skills/mlx-fast-inference/scripts/mlx_env_probe.py >/dev/null
+          node bin/cli.mjs install --target all --scope project --dry-run >/dev/null
+          npm run pack:dry-run
+
+      - name: Publish package to npm with provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish --provenance --access public
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "mlx-fast-inference ${GITHUB_REF_NAME}" \
+            --generate-notes

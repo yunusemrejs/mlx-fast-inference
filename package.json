@@ -1,0 +1,77 @@
+{
+  "name": "mlx-fast-inference",
+  "version": "1.0.0",
+  "description": "Universal agent skill & CLI (Antigravity, Claude Code, Codex, OpenCode, Cursor) for zero-perplexity Apple Silicon MLX LLM roofline speedups & Metal kernels.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Yunus Emre Kara",
+    "url": "https://github.com/yunusemrejs"
+  },
+  "bin": {
+    "mlx-fast-inference": "./bin/cli.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yunusemrejs/mlx-fast-inference.git"
+  },
+  "homepage": "https://github.com/yunusemrejs/mlx-fast-inference#readme",
+  "bugs": {
+    "url": "https://github.com/yunusemrejs/mlx-fast-inference/issues"
+  },
+  "keywords": [
+    "mlx",
+    "apple-silicon",
+    "metal",
+    "metal-shading-language",
+    "msl",
+    "metal-kernel",
+    "mx-fast",
+    "local-llm",
+    "llm-inference",
+    "zero-perplexity",
+    "roofline",
+    "antigravity",
+    "claude-code",
+    "codex-skill",
+    "opencode",
+    "cursor-rules",
+    "agent-skills",
+    "skills-sh",
+    "gpu-profiling",
+    "gputrace",
+    "kv-cache",
+    "speculative-decoding",
+    "unified-memory",
+    "vjp",
+    "apple-gpu"
+  ],
+  "files": [
+    "bin/",
+    "skills/",
+    "!**/__pycache__/**",
+    "!**/*.pyc",
+    "!**/*.pyo",
+    "!**/.DS_Store",
+    "docs/HARNESS_SETUP.md",
+    "README.md",
+    "LICENSE",
+    "llms.txt"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "doctor": "node bin/cli.mjs doctor",
+    "detect": "node bin/cli.mjs detect",
+    "pack:dry-run": "npm pack --dry-run",
+    "check:cli": "node --check bin/cli.mjs",
+    "check:skill": "node bin/cli.mjs doctor --scope project",
+    "check:py": "python3 -I -c \"import glob, py_compile; files = sorted(glob.glob('skills/mlx-fast-inference/scripts/*.py')); assert files, 'No Python scripts found'; [py_compile.compile(f, doraise=True) for f in files]; print(f'Compiled {len(files)} Python scripts cleanly.')\""
+  }
+}
