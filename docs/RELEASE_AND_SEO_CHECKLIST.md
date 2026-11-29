@@ -146,11 +146,10 @@ Option A — **Automated Tag Release via `.github/workflows/release.yml` (Recomm
   ```
 - [ ] Confirm `.github/workflows/release.yml` runs pre-release checks, executes `npm publish --provenance --access public`, and creates the GitHub Release `v1.0.0`.
 
-Option B — **Manual Local Publish with Provenance (from CI or signed session)**:
-- [ ] Authenticate (`npm whoami`) and publish publicly:
+Option B — **Manual Local Publish (without OIDC provenance)**:
+- [ ] Authenticate (`npm whoami`) and publish publicly (passing `--provenance=false` locally because `publishConfig.provenance: true` requires a CI OIDC provider such as GitHub Actions):
   ```bash
-  npm publish --access public
-  # (Use --provenance inside GitHub Actions with id-token: write)
+  npm publish --access public --provenance=false
   ```
 - [ ] Post-publish smoke test from a clean temporary directory:
   ```bash

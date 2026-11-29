@@ -9,7 +9,7 @@
     "url": "https://github.com/yunusemrejs"
   },
   "bin": {
-    "mlx-fast-inference": "./bin/cli.mjs"
+    "mlx-fast-inference": "bin/cli.mjs"
   },
   "engines": {
     "node": ">=18.0.0"
