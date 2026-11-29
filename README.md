@@ -235,7 +235,7 @@ For **Dense GQA**, every parameter in all layers is read per decode token while 
 @software{kara2026mlxfastinference,
   author  = {Kara, Yunus Emre},
   title   = {mlx-fast-inference},
-  version = {1.0.0},
+  version = {1.0.1},
   year    = {2026},
   license = {MIT},
   url     = {https://github.com/yunusemrejs/mlx-fast-inference}

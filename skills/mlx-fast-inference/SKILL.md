@@ -8,7 +8,7 @@ description: >-
 license: MIT
 metadata:
   author: Yunus Emre Kara
-  version: "1.0.0"
+  version: "1.0.1"
   repository: https://github.com/yunusemrejs/mlx-fast-inference
   homepage: https://github.com/yunusemrejs/mlx-fast-inference#readme
 ---

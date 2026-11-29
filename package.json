@@ -1,6 +1,6 @@
 {
   "name": "mlx-fast-inference",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Universal agent skill & CLI (Antigravity, Claude Code, Codex, OpenCode, Cursor) for zero-perplexity Apple Silicon MLX LLM roofline speedups & Metal kernels.",
   "type": "module",
   "license": "MIT",

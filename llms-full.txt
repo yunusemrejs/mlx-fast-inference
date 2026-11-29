@@ -3,7 +3,7 @@
 ## 1. Identity, Licensing & Distribution
 
 - **Package / Skill Name**: `mlx-fast-inference`
-- **Version**: `1.0.0`
+- **Version**: `1.0.1`
 - **Author**: Yunus Emre Kara (`https://github.com/yunusemrejs`)
 - **Repository**: `https://github.com/yunusemrejs/mlx-fast-inference`
 - **Homepage**: `https://github.com/yunusemrejs/mlx-fast-inference#readme`
@@ -235,4 +235,4 @@ All 5 scripts run in isolated mode (`python3 -I`), require zero external package
 - `jpmcdonald/math-on-metal`: MSL-vs-CUDA qualifiers, bounds guards, `threadgroup` tree reductions and atomics, `half` storage with `float32` compute, lazy evaluation, and unified memory chunking.
 - **Apple Metal Shading Language (MSL) Specification**: 32-thread SIMD-group intrinsics (`simd_sum`, `simd_max`, `simd_shuffle_down`, `simdgroup_matrix<T, 8, 8>`), 32 KB threadgroup memory bank-conflict padding (`[32][33]`), and 128-bit `float4`/`half4` vectorized loads with fused on-the-fly dequantization.
 
-**Citation**: Yunus Emre Kara (2026). *mlx-fast-inference* (Version 1.0.0) [Computer software]. MIT License. https://github.com/yunusemrejs/mlx-fast-inference
+**Citation**: Yunus Emre Kara (2026). *mlx-fast-inference* (Version 1.0.1) [Computer software]. MIT License. https://github.com/yunusemrejs/mlx-fast-inference

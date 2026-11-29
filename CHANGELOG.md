@@ -5,6 +5,15 @@ All notable changes to `mlx-fast-inference` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-11-30
+
+### Fixed
+- Normalized `package.json` `bin` entry to `"bin/cli.mjs"` so `npm publish` runs with zero `npm pkg fix` warnings.
+- Documented local `--provenance=false` publish fallback in `docs/RELEASE_AND_SEO_CHECKLIST.md` while keeping GitHub Actions OIDC Provenance (`id-token: write`) as the primary automated release flow.
+
+### Released
+- Published via GitHub Actions with verified Sigstore OIDC npm provenance and GitHub Release `v1.0.1`.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added
@@ -38,4 +47,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generative Engine Optimization (GEO) discovery artifacts (`llms.txt`, `llms-full.txt`) and multi-harness setup documentation (`docs/HARNESS_SETUP.md`, `README.md`).
 - Citation metadata (`CITATION.cff`), MIT license (`LICENSE`), contributor guide (`CONTRIBUTING.md`), GitHub issue/benchmark templates, and CI/Release GitHub Actions workflows with npm provenance publishing.
 
+[1.0.1]: https://github.com/yunusemrejs/mlx-fast-inference/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/yunusemrejs/mlx-fast-inference/releases/tag/v1.0.0

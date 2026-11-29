@@ -3,8 +3,8 @@ message: "If you use mlx-fast-inference in research, benchmarks, or production e
 type: software
 title: "mlx-fast-inference"
 abstract: "Universal agent skill and zero-dependency CLI for zero-perplexity Apple Silicon MLX LLM roofline speedups, Metal Shading Language kernels, KV-cache optimization, and GPU trace profiling."
-version: "1.0.0"
-date-released: "2026-11-29"
+version: "1.0.1"
+date-released: "2026-11-30"
 license: MIT
 repository-code: "https://github.com/yunusemrejs/mlx-fast-inference"
 url: "https://github.com/yunusemrejs/mlx-fast-inference#readme"

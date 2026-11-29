@@ -7,13 +7,13 @@
   },
   "metadata": {
     "description": "Universal agent skill & CLI (Antigravity, Claude Code, Codex, OpenCode, Cursor) for zero-perplexity Apple Silicon MLX LLM roofline speedups & Metal kernels.",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "plugins": [
     {
       "name": "mlx-fast-inference",
       "description": "Zero-perplexity Apple Silicon MLX LLM inference optimization skill: roofline profiling, mx.fast.* fusion, custom Metal/MSL kernels, KV-cache quantization, speculative decoding, and GPUTRACE debugging.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "Yunus Emre Kara",
         "url": "https://github.com/yunusemrejs"

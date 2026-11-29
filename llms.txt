@@ -33,7 +33,7 @@ Quick Install: `npx mlx-fast-inference install` | `npx skills add yunusemrejs/ml
 
 ## Metadata & License
 
-- [CITATION.cff](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/CITATION.cff): Standard CFF 1.2.0 citation metadata for `mlx-fast-inference` v1.0.0.
+- [CITATION.cff](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/CITATION.cff): Standard CFF 1.2.0 citation metadata for `mlx-fast-inference` v1.0.1.
 - [LICENSE](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/LICENSE): MIT License (`MIT © 2026 Yunus Emre Kara`).
 - [package.json](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/package.json): Zero-dependency npm package manifest (`node >= 18`).
 - [Claude Code Marketplace Manifest](https://raw.githubusercontent.com/yunusemrejs/mlx-fast-inference/main/.claude-plugin/marketplace.json): Native `.claude-plugin/marketplace.json` plugin discovery manifest.
